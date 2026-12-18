@@ -59,9 +59,9 @@ static const char WEB_UI[] PROGMEM = R"HTML(
       <h2 id="control-heading">Manuelle Position</h2>
       <form class="entry" id="move-form">
         <div class="field"><label for="degrees">Zielazimut (0 bis unter 360°)</label><input id="degrees" name="azimuth" type="number" min="0" max="359.9" step="0.1" placeholder="z. B. 125.0" required></div>
-        <button id="move-button" type="submit">Anfahren</button>
+        <button id="move-button" type="submit" disabled>Anfahren</button>
       </form>
-      <p class="hint">Die Bewegung wird nur freigegeben, wenn Motorverdrahtung und Encoder sicher verifiziert sind.</p>
+      <p class="hint" id="motion-hint">Die Bewegung wird nur freigegeben, wenn Motorverdrahtung und Encoder sicher verifiziert sind.</p>
       <div class="notice" role="status" id="notice"></div>
     </section>
     <footer><span>Alpaca Dome Controller</span><span id="updated">Warte auf Status</span></footer>
@@ -77,6 +77,8 @@ static const char WEB_UI[] PROGMEM = R"HTML(
       byId('target').textContent = Number.isFinite(s.target) ? `${s.target.toFixed(1)}°` : 'Kein Ziel';
       byId('rfid').textContent = s.lastRfid || 'Keine Karte';
       byId('rfid-state').textContent = s.rfidAvailable ? 'Zuletzt erkannt' : 'RFID nicht konfiguriert';
+      byId('move-button').disabled = s.motionAllowed !== true;
+      byId('motion-hint').textContent = s.motionAllowed === true ? 'Bewegung freigegeben.' : 'Bewegung gesperrt: Motorverdrahtung und Encoder sind noch nicht verifiziert.';
       document.querySelectorAll('.point').forEach(p => p.classList.toggle('active', p.dataset.card === s.lastRfid));
       byId('updated').textContent = `Aktualisiert ${new Date().toLocaleTimeString('de-DE')}`;
     }
@@ -110,11 +112,12 @@ static const char WEB_UI[] PROGMEM = R"HTML(
       event.preventDefault();
       const degrees = Number(byId('degrees').value);
       if (!Number.isFinite(degrees) || degrees < 0 || degrees >= 360) { byId('notice').textContent = 'Bitte einen Winkel von 0 bis unter 360° eingeben.'; return; }
+      let r;
       try {
-        const r = await fetch('/api/move', {method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body:new URLSearchParams({azimuth:String(degrees)})});
-        const result = await r.json();
-        byId('notice').textContent = result.message || (r.ok ? 'Fahrt gestartet.' : 'Fahrt nicht gestartet.');
-      } catch (_) { byId('notice').textContent = 'ESP32 nicht erreichbar.'; }
+        r = await fetch('/api/move', {method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body:new URLSearchParams({azimuth:String(degrees)})});
+      } catch (_) { byId('notice').textContent = 'ESP32 nicht erreichbar.'; return; }
+      const result = await r.json().catch(() => ({}));
+      byId('notice').textContent = result.message || (r.ok ? 'Fahrt gestartet.' : `Fahrt nicht gestartet (HTTP ${r.status}).`);
     });
     statusLoop();
   </script>

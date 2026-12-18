@@ -34,10 +34,15 @@ Eine neue, robuste Kuppelsteuerung entwickeln, die ASCOM Alpaca direkt auf einem
 
 ## Bestand und Altverhalten
 
-- Die aktuelle Alt-Firmware `Dome_Controller0` liest einen Inkremental-Encoder mit 2452 Positionsschritten pro Umdrehung und berechnet Azimut modulo 360 Grad.
+- Die aktuelle Alt-Firmware `Dome_Controller0` liest einen Inkremental-Encoder (Phasen A/B plus low-aktives Index-Signal I) per Software-Polling. Jede A/B-Flanke zaehlt (4x-Dekodierung); 2452 dekodierte Schritte entsprechen einer Kuppelumdrehung, Azimut = Zaehler * 360 / 2452 modulo 360 Grad.
+- Index-Signal sowie die seriellen Kommandos `0`/`z` setzen den Zaehler auf 0. Der Alt-Azimut 0 ist damit die Index-/Reset-Position, kein kalibrierter Nordbezug.
 - Der alte Arduino gibt Statuszeilen mit Encoderposition (`Z...`) und Azimut in Zehntelgrad (`A...`) ueber Serial mit 19200 Baud aus.
-- Alte Einzelzeichenkommandos `l`, `r` und `s` steuern CW, CCW und Stop. Die K8055N stellte bisher PC-seitige Motor-Steuersignale bereit; sie erfasste nicht den Azimut.
-- Die Firmware schaltet die H-Bruecke ueber getrennte CW/CCW-Ausgaenge und hat eine Richtungswechsel-Totzeit sowie einen Motor-Watchdog.
+- Alte Einzelzeichenkommandos: `l` = CCW (links), `r` = CW (rechts), `s` = Stop.
+- Laut Alt-Pinbelegung liefert die K8055N Motor-Enable (Out1) und Richtung (Out2) low-aktiv an Arduino-Eingaenge; der Arduino setzt diese mit invertierter Richtungszuordnung auf getrennte CW/CCW-Ausgaenge um. Ob die reale Verdrahtung diesem Code entspricht, ist vor Ort zu pruefen.
+- Die Alt-Firmware gibt zusaetzlich ein Encoder-Echo bzw. ein synthetisiertes Quadratursignal (0,5-Grad-Raster) fuer einen PC-seitigen ASCOM-Treiber aus. Der tatsaechliche Empfaenger dieses Signals ist nicht dokumentiert.
+- Der Altcode-Header nennt eine FU-Schnittstelle (`YE=CW, FU Rev`, `GN=CCW, FU Fwd`). Ob der Antrieb ueber H-Bruecke oder Frequenzumrichter laeuft, ist vor jeder Ansteuerung zu verifizieren.
+- Die Alt-"Totzeit" beim Richtungswechsel ist nur ein Loop-Durchlauf (wenige Millisekunden). Der 5-s-Motor-Watchdog gilt nur fuer serielle `l`/`r`-Kommandos, nicht fuer den K8055N-Eingangspfad.
+- `Dome.h` enthaelt 32 vermessene Halterpositionen (Encoderwerte) mit `MOUNTOFFSET`; sie sind potenzielle Referenzdaten, aber kein Ersatz fuer die RFID-Referenz.
 - Die vorhandene Shutter-Firmware ist nur ein Grundgeruest; Endschalter-Abschaltung und ASCOM-Anbindung sind nicht fertig.
 - Im Altprojekt liegen keine Quellen des bisherigen SimpleDome-/ASCOM-PC-Treibers; die PC-Treiberdateien sind binaere Alt-Artefakte.
 

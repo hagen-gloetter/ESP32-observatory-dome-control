@@ -28,7 +28,11 @@ class WebContractTests(unittest.TestCase):
     def test_movement_defaults_to_fail_closed(self):
         self.assertIn("kMotorHardwareVerified = false", HARDWARE)
         self.assertIn("kEncoderAvailable = false", HARDWARE)
-        self.assertIn("!HardwareConfig::kMotorHardwareVerified || !HardwareConfig::kEncoderAvailable", SERVER)
+        self.assertIn("HardwareConfig::kMotorHardwareVerified && HardwareConfig::kEncoderAvailable", SERVER)
+        self.assertIn("if (!motionAllowed())", SERVER)
+        self.assertIn('status["motionAllowed"] = motionAllowed()', SERVER)
+        self.assertIn('id="move-button" type="submit" disabled', UI)
+        self.assertIn("s.motionAllowed !== true", UI)
 
     def test_manual_angle_rejects_malformed_and_out_of_range_values(self):
         self.assertIn("*end != '\\0'", SERVER)

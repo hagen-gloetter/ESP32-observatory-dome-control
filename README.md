@@ -9,12 +9,14 @@ Verzeichnis `C:\work\Kuppelsteuerung` dient nur als Referenz.
 Der ESP32-Webserver liefert ein responsives Bedienpanel und Statusdatensaetze als
 NDJSON unter `/api/status.ndjson` (`application/x-ndjson`). Die Oberfläche zeigt
 Azimut, Richtung, Zielwinkel und die letzte RFID-Referenz und nimmt einen
-manuellen Zielwinkel entgegen.
+manuellen Zielwinkel entgegen. Der Fahrbefehl bleibt deaktiviert, solange der
+Status `motionAllowed: false` meldet. Faellt das WLAN aus, versucht die Firmware
+alle 30 s eine Neuverbindung, ohne die Hauptschleife zu blockieren.
 
 Die Encoder-, RFID-, Alpaca- und Motorsteuerung ist noch nicht fertig integriert.
 Statuswerte werden deshalb nicht erfunden und Motorbewegungen sind gesperrt.
 Die vorgeschlagenen GPIOs unten sind ein Planungs-Pinout, keine Freigabe zum
-Anschluss oder Betrieb. Motorversorgung und H-Bruecke bis zur Verifikation von
+Anschluss oder Betrieb. Motorversorgung und Motortreiber bis zur Verifikation von
 Board, Datenblatt, Pegeln und Fail-safe-Verhalten getrennt lassen.
 
 ## Hardware
@@ -22,18 +24,20 @@ Board, Datenblatt, Pegeln und Fail-safe-Verhalten getrennt lassen.
 ### Benötigte Baugruppen
 
 - ESP32 DevKit mit CP2102 und USB-Datenkabel.
-- Azimut-Inkrementalgeber mit A/B-Ausgaengen, falls der vorhandene Encoder
-  quadraturfaehig ist. Der Altbestand nennt 2452 Positionsschritte/Umdrehung;
-  klaeren, ob dies Impulse, Flanken oder bereits dekodierte Quadraturzaehler sind.
-- H-Bruecke, deren Logikspannung, Stromgrenzen, Enable-Verhalten und Eingangslogik
-  zum Motor passen. Das konkrete Modell ist noch zu bestaetigen.
+- Azimut-Inkrementalgeber mit A/B- und Index-Ausgang. Laut Alt-Firmware ergeben
+  2452 Schritte nach 4x-Dekodierung (jede A/B-Flanke) eine Kuppelumdrehung;
+  der low-aktive Index setzt den Zaehler auf 0. Am realen Aufbau bestaetigen.
+- Motortreiber, dessen Steuerspannung, Stromgrenzen, Enable-Verhalten und
+  Eingangslogik zum Motor passen. Die Altunterlagen nennen eine H-Bruecke, der
+  Altcode eine FU-Schnittstelle (vermutlich Frequenzumrichter, Fwd/Rev). Typ und
+  Modell sind zu bestaetigen; Details in `documentation/how-it-actually-works.md`.
 - RFID-Leser und vier eindeutig zugeordnete Tags (Nord, Ost, Sued, West). Die
   folgende SPI-Zuordnung passt als Entwurf zu einem MFRC522; Lesermodell und
   Tag-IDs muessen vor der Integration festgelegt werden.
 - Separate, passend abgesicherte Motorversorgung. Motor nicht aus dem 3V3-Pin
   des ESP32 speisen.
-- Gemeinsame Signalmasse zwischen ESP32, Encoder und nicht galvanisch isolierter
-  H-Bruecke, sofern deren Datenblatt dies verlangt.
+- Gemeinsame Signalmasse zwischen ESP32, Encoder und nicht galvanisch isoliertem
+  Motortreiber, sofern dessen Datenblatt dies verlangt.
 
 ### Vorläufiges Pinout
 
@@ -41,8 +45,9 @@ Board, Datenblatt, Pegeln und Fail-safe-Verhalten getrennt lassen.
 | --- | --- | --- |
 | Encoder Kanal A | GPIO 34 | Eingang-only; Signal muss ESP32-kompatibel, maximal 3,3 V sein |
 | Encoder Kanal B | GPIO 35 | Eingang-only; externe Pull-ups nach 3,3 V, falls Open-Collector-Ausgang |
-| Motor Richtung CW | GPIO 25 | Nur an verifizierten H-Bruecken-Logikeingang anschliessen |
-| Motor Richtung CCW | GPIO 32 | Nur an verifizierten H-Bruecken-Logikeingang anschliessen |
+| Encoder Index | GPIO 33 | Low-aktiv laut Altcode; interner Pull-up moeglich, Pegel maximal 3,3 V |
+| Motor Richtung CW | GPIO 25 | Nur an verifizierten Treiber-Logikeingang anschliessen |
+| Motor Richtung CCW | GPIO 32 | Nur an verifizierten Treiber-Logikeingang anschliessen |
 | RFID SPI SCK | GPIO 18 | MFRC522 SPI-Takt |
 | RFID SPI MISO | GPIO 19 | MFRC522 SPI-Daten zum ESP32 |
 | RFID SPI MOSI | GPIO 23 | MFRC522 SPI-Daten zum Leser |
@@ -54,7 +59,7 @@ Board, Datenblatt, Pegeln und Fail-safe-Verhalten getrennt lassen.
 Das Pinout vermeidet die ueblichen ESP32-Bootstrap-GPIOs fuer die genannten
 Signale. Trotzdem muessen Boardrevision und DevKit-Schaltplan geprueft werden.
 GPIO34/35 sind nur Eingaenge und haben keine internen Pull-ups. Niemals
-5-V-Encoder- oder H-Brueckensignale direkt an ESP32-GPIOs legen; geeignete
+5-V-Encoder- oder Treibersignale direkt an ESP32-GPIOs legen; geeignete
 Pegelwandler, Open-Collector-Beschaltung und Stoerunterdrueckung nach Datenblatt
 vorsehen. Lange Encoderleitungen paarweise/verdrillt fuehren und gegen
 Motorstoerungen schuetzen.
@@ -72,9 +77,9 @@ Pinbelegung derzeit noch nicht um.
 2. RFID-Leser ohne Motor anschliessen: SPI-Leitungen, CS, Reset, 3V3 und GND.
    Versorgung und Logikpegel des konkreten Lesers pruefen; 5-V-Module nicht ohne
    Pegelpruefung verwenden.
-3. Encoder A/B und GND anschliessen. Ausgangspegel mit Datenblatt oder Messung
+3. Encoder A/B/Index und GND anschliessen. Ausgangspegel mit Datenblatt oder Messung
    bestaetigen. Bei 5-V-Ausgaengen einen geeigneten Pegelwandler verwenden.
-4. Signalmasse und H-Bruecken-Eingangslogik nach deren Datenblatt verifizieren.
+4. Signalmasse und Treiber-Eingangslogik nach deren Datenblatt verifizieren.
    Motorversorgung bleibt dabei abgeklemmt; CW/CCW-Pins vorerst nicht verbinden.
 5. Erst nach Software- und Hardwaretests Motorversorgung mit Sicherung,
    Not-Aus-Moeglichkeit und mechanisch freier Kuppel anschliessen. Richtung,
@@ -156,8 +161,8 @@ Zugangsdaten oder Quelldateien.
 ## Noch offene Inbetriebnahme
 
 - Exaktes Encoder- und RFID-Lesermodell sowie die vier RFID-Tag-IDs festlegen.
-- H-Brueckenmodell, Logikpegel, Motorstrom, Enable/Brake und sichere Inaktivpegel
-  dokumentieren.
+- Motortreibertyp (H-Bruecke oder Frequenzumrichter) und Modell, Steuerpegel,
+  Motorstrom, Enable/Brake und sichere Inaktivpegel dokumentieren.
 - Entwurfs-Pinout gegen reale Boardrevision und Verdrahtung pruefen und danach
   erst in `HardwareConfig.h`/Firmware implementieren.
 - Encoder-Skalierung und Drehrichtung messen; danach Alpaca-Dome-Endpunkte,

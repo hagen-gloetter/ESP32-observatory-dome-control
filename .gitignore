@@ -69,4 +69,6 @@ Testing/
 .cache/
 .venv/
 .pio/
+__pycache__/
+*.pyc
 firmware/kuppel-alpaca/include/Secrets.h
