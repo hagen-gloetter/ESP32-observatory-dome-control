@@ -99,15 +99,49 @@ Pinbelegung derzeit noch nicht um.
 
 ### WLAN konfigurieren
 
-Die Zugangsdaten nicht einchecken. Beispieldatei kopieren und lokal bearbeiten:
+Zugangsdaten liegen nie im Repository. Es gibt zwei Wege, die sich ergaenzen:
 
-```powershell
-Copy-Item firmware/kuppel-alpaca/include/Secrets.example.h firmware/kuppel-alpaca/include/Secrets.h
+**A) Einmal pro Rechner (Build-Zeit).** Der Build liest
+`%USERPROFILE%\.kuppel-alpaca\wifi.ini` (Linux/macOS: `~/.kuppel-alpaca/wifi.ini`).
+Fehlt die Datei, legt der erste Build eine leere Vorlage an und warnt:
+
+```ini
+[wifi]
+ssid = MeinObservatoriumsWLAN
+password = MeinPasswort
+# Optional, mindestens 8 Zeichen: Passwort des Einrichtungs-Hotspots.
+ap_password =
 ```
 
-In `Secrets.h` `DOME_WIFI_SSID` und `DOME_WIFI_PASSWORD` mit dem WLAN-Namen und
--Passwort setzen. `Secrets.h` ist in `.gitignore` eingetragen. Das Geraet ist fuer
-ein geschuetztes lokales Observatoriumsnetz gedacht.
+Umgebungsvariablen `DOME_WIFI_SSID`, `DOME_WIFI_PASSWORD` und
+`DOME_AP_PASSWORD` haben Vorrang vor der Datei; `DOME_WIFI_FILE` waehlt einen
+anderen Dateipfad. Das Skript `firmware/kuppel-alpaca/scripts/pio_wifi_credentials.py`
+erzeugt daraus `WifiBuildConfig.h` im Build-Verzeichnis `.pio/` (nicht versioniert).
+Ungueltige Laengen (SSID > 32 Byte, Passwort nicht 8 bis 63 Zeichen) brechen den
+Build ab.
+
+**B) Am Geraet aendern (Einrichtungs-Hotspot).** Der ESP32 versucht zuerst die
+am Geraet gespeicherten Daten, dann die Build-Daten aus A. Gelingt keine
+Verbindung innerhalb von je 20 s, oeffnet er den WPA2-Hotspot
+`Kuppel-Setup-XXXX`. Nach dem Verbinden oeffnet sich die Einrichtungsseite
+automatisch, sonst `http://192.168.4.1/wifi` aufrufen. Die dort eingegebenen
+Daten werden im Flash (NVS) gespeichert und bleiben bei erneutem Flashen
+erhalten. Im normalen Betrieb ist dieselbe Seite unter `http://<ESP32-IP>/wifi`
+erreichbar, etwa um ein neues Router-Passwort vorab einzutragen.
+
+- Hotspot-Passwort: `ap_password` aus A. Ist keines gesetzt, erzeugt das Geraet
+  einmalig ein zufaelliges Passwort, speichert es und gibt es beim Oeffnen des
+  Hotspots seriell aus (`[wifi] setup hotspot ssid=... password=...`). Ein
+  offener Hotspot wird nie gestartet. Fuer den Betrieb ohne USB-Zugang daher
+  `ap_password` setzen.
+- Ohne verbundenen Client schliesst der Hotspot nach 5 min und die Firmware
+  versucht die bekannten Zugangsdaten erneut (z. B. wenn der Router nach einem
+  Stromausfall langsamer startet).
+- Bei Verbindungsverlust versucht die Firmware alle 30 s eine Neuverbindung;
+  nach 3 min ohne Verbindung durchlaeuft sie alle Zugangsdaten erneut und
+  oeffnet danach den Hotspot.
+- Die Seite `/wifi` ist im lokalen Netz ohne Anmeldung erreichbar. Das passt
+  nur zu einem geschuetzten Observatoriumsnetz.
 
 ### Installieren und bauen
 
@@ -136,8 +170,9 @@ starten, falls das DevKit dies verlangt. Dann aus dem Repository-Root:
 
 `COM3` durch den tatsaechlichen Port ersetzen. USB wird zum Flashen und fuer
 Diagnose verwendet; die vorgesehene Alpaca-Verbindung laeuft spaeter ueber WLAN.
-Nach erfolgreicher WLAN-Verbindung gibt die serielle Ausgabe die ESP32-IP aus;
-das Webpanel ist dann unter `http://<ESP32-IP>/` erreichbar.
+Nach erfolgreicher WLAN-Verbindung gibt die serielle Ausgabe die ESP32-IP aus
+(`[wifi] connected ... ip=...`); das Webpanel ist dann unter
+`http://<ESP32-IP>/` erreichbar.
 
 ### Bereinigen
 
@@ -152,8 +187,10 @@ Zugangsdaten oder Quelldateien.
 
 - `documentation/how-it-actually-works.md`: Alt-/Zielaufbau, Blockschaltbilder,
   vorlaeufiges Pinout und Verdrahtungsanleitung.
-- `firmware/kuppel-alpaca/src/`: ESP32-Webserver und eingebettete Oberfläche.
-- `firmware/kuppel-alpaca/include/`: Hardware- und lokale WLAN-Konfiguration.
+- `firmware/kuppel-alpaca/src/`: ESP32-Webserver, WLAN-Verwaltung mit
+  Einrichtungs-Hotspot und eingebettete Oberfläche.
+- `firmware/kuppel-alpaca/include/`: Hardwarekonfiguration und Modulschnittstellen.
+- `firmware/kuppel-alpaca/scripts/`: Build-Skript fuer lokale WLAN-Zugangsdaten.
 - `firmware/kuppel-alpaca/platformio.ini`: Board, Framework und Bibliotheken.
 - `tests/`: hostseitige Vertrags- und Sicherheitsprüfungen.
 - `.github/agents/kuppel-alpaca.agent.md`: projektspezifische Entwicklungsregeln.

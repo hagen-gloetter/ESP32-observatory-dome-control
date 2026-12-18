@@ -73,6 +73,7 @@ Eine neue, robuste Kuppelsteuerung entwickeln, die ASCOM Alpaca direkt auf einem
 - Neue Agenten-, Firmware-, Test- und Dokumentationsdateien ausschliesslich im aktiven Repository `C:\work\ESP32-observatory-dome-control` ablegen.
 - Neue ESP32-Firmware getrennt von der Alt-Firmware strukturieren; keine Dateien im Altprojekt ueberschreiben.
 - Konfiguration (GPIOs, WLAN, Encoderparameter, Motorpolaritaet, Referenzwinkel) zentral und ohne Zugangsdaten im Repository halten.
+- WLAN-Zugangsdaten kommen zur Build-Zeit aus `~/.kuppel-alpaca/wifi.ini` bzw. `DOME_WIFI_*`-Umgebungsvariablen oder zur Laufzeit aus dem NVS (Einrichtungs-Hotspot). Der Hotspot startet nie ohne Passwort.
 - README und technische Dokumentation bei Aenderungen an Architektur, Build, Protokoll oder Hardware gleichzeitig aktualisieren.
 - Vor Hardwarebetrieb mindestens Build, statische/pruefbare Protokolltests, Alpaca-Discovery und Fehlerpfade validieren.
 - Hardwaretests fuer beide Drehrichtungen, Encoder-Wrap-around, Not-/Software-Stop, Verbindungsabbruch und Referenzpunkte dokumentieren; ungetestete Hardwarefunktion klar kennzeichnen.

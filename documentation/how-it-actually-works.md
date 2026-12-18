@@ -236,14 +236,14 @@ den Motor nicht ueber den ESP32 betreiben.
 Voraussetzungen: Python 3, GNU Make und bei Bedarf der CP2102-USB-Treiber.
 Windows-PowerShell bringt `make` nicht mit; GNU Make muss separat verfuegbar sein.
 
-1. Aus dem Repository-Root lokale WLAN-Secrets anlegen:
-
-   ```powershell
-   Copy-Item firmware/kuppel-alpaca/include/Secrets.example.h firmware/kuppel-alpaca/include/Secrets.h
-   ```
-
-2. In `Secrets.h` `DOME_WIFI_SSID` und `DOME_WIFI_PASSWORD` setzen. Die Datei
-   ist von Git ausgeschlossen. Nur in einem geschuetzten lokalen WLAN betreiben.
+1. WLAN-Zugangsdaten einmal pro Rechner in
+   `%USERPROFILE%\.kuppel-alpaca\wifi.ini` eintragen (`[wifi]`, `ssid`,
+   `password`, optional `ap_password`). Der erste Build legt eine leere Vorlage
+   an. Die Datei liegt ausserhalb des Repositorys.
+2. Alternativ oder spaeter: Findet der ESP32 kein WLAN, oeffnet er den
+   Einrichtungs-Hotspot `Kuppel-Setup-XXXX`; Zugangsdaten dort unter
+   `http://192.168.4.1/wifi` eintragen. Details im README, Abschnitt
+   "WLAN konfigurieren". Nur in einem geschuetzten lokalen WLAN betreiben.
 3. Dependencies installieren, Tests ausfuehren und Firmware bauen:
 
    ```text
